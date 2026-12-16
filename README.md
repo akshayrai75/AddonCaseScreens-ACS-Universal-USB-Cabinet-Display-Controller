@@ -8,6 +8,14 @@ Runs directly via Windows PowerShell + in-memory compiled C# (`Add-Type`), avoid
 
 ---
 
+## Why I Built This
+
+I created **AddonCaseScreens (ACS)** with the help of AI after running into a frustrating bug in the official `ANTESPORTS 28R` display utility: the image on the screen would continuously roll/drift horizontally over time, and there was no built-in option to fix the sync or reset it automatically.
+
+What started as a lightweight replacement to stabilize the display—while keeping the features I actually wanted (custom image/animated GIF backgrounds, adjustable translucent telemetry overlays, and live second-display mirroring)—grew into a universal, open-source controller designed so anyone with one or more USB-connected in-cabinet screens or AIO LCDs can customize, mirror, and run them without proprietary bloatware.
+
+---
+
 ## Features
 
 - **First-Run Auto-Detection & Saved State (`displays.json`)**
