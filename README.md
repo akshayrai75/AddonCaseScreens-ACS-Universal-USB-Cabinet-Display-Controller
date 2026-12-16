@@ -227,5 +227,13 @@ All display drivers are plain C# classes compiled dynamically by `Launch.ps1`—
 - `src\CaptureRegionOverlay.cs` — Draggable transparent Second Display capture frame
 - `src\MainForm.cs` — Multi-display UI
 
+---
+
+## Privacy, Security & Reporting Issues
+
+This app is intended to run **100% offline** with no internet access, telemetry collection, or hidden network activity.
+
+If you ever identify a **privacy concern**, a **security vulnerability**, or **any unexpected internet/network access** made by the application, please **open an issue, submit a pull request to help fix it, or let me know directly** on GitHub so it can be investigated and resolved right away.
+
 ## License
 [MIT License](LICENSE)
