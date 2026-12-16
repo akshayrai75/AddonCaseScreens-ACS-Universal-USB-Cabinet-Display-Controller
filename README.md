@@ -38,6 +38,8 @@ What started as a lightweight replacement to stabilize the display—while keepi
   - Tunable Pixel Wire Format (`Bgr24`, `Rgb24`, `Rgb565Le`, `Rgb565Be`, `Jpeg`), USB block size, sync resets (`0x58` / `0x70`), **1 Frame & Pause** test, **Refresh USB Now**, and configurable **Auto-Refresh** (`Off`, `1`, `2`, `5`, `10`, `15`, `30` [default], `45`, `60 min`).
 - **Rounded UI & VIBGYOR + Pink + Colorful Theme**
   - Rounded panels, dropdowns, text inputs, numeric fields, and buttons with 9 themes: **Violet**, **Indigo**, **Blue**, **Green**, **Yellow**, **Orange**, **Red**, **Pink**, and animated **Colorful (VIBGYOR Cycle)**.
+- **100% Offline (Zero Internet Access)**
+  - Contains no HTTP/socket clients, analytics, update checks, or cloud telemetry. All hardware discovery, rendering, and sensor reads run strictly locally (`Network Download`/`Upload` HUD slots only read local Windows NIC byte counters).
 
 ---
 
