@@ -94,8 +94,56 @@ Saved user per-display overrides (multiple screens, chosen resolution, driver, p
 
 ---
 
-## CPU Temperature Sensors (100% Open Source)
+## Tested Hardware & Compatibility Notice
 
+### Verified Hardware (Tested Machine)
+This software has been physically tested on the following setup:
+- **OS:** Microsoft Windows 11 Pro (`10.0.26200`)
+- **CPU:** Intel Core i7-13700K (13th Gen)
+- **Motherboard:** MSI PRO B760M-A WIFI DDR4 (`MS-7D99`)
+- **GPUs:** NVIDIA GeForce RTX 5060 Ti + Intel UHD Graphics 770 (dual-GPU adapter switching & Windows counters verified)
+- **USB Display:** ANT Esports 28R / `TURZX-28inch-sq` (`VID_43A8`, `PID_0E64`, `320×320`, `WchWinUsb` driver)
+
+### Other Hardware (Not Hardware-Tested, Easily Configurable)
+- **Other GPUs:** AMD Radeon, Intel Arc, and other NVIDIA cards are supported in code via DXGI adapter selection, Windows `GPU Engine` / `GPU Adapter Memory` counters, NVML, LibreHardwareMonitor / OpenHardwareMonitor WMI, and HWiNFO64 Shared Memory, but **AMD Radeon and Intel Arc have not been physically tested on real hardware**.
+- **Other USB Screens & Drivers:** `SerialTuring` (COM / Turing Smart Screen), `GenericWinUsbBulk`, `HidImage`, and panel resolutions other than `320×320` are included in the driver/codec layer and `devices\profiles.json`, **without physical hardware testing**.
+- Everything is designed to be configured directly via the **UI**, **`displays.json`**, **`devices\profiles.json`**, or clean C# extension points without needing Visual Studio.
+
+---
+
+## Telemetry & Universal GPU Support (AMD / Intel / NVIDIA)
+
+### Configuring GPU Telemetry via UI
+In **Tab 2 (`Drivers, Resolution & USB Sync`)**:
+- **GPU Source** selects how GPU sensors are queried:
+  - `Auto (NVML + WinGPU + External)` *(default)* — uses NVIDIA `nvml.dll` when monitoring an NVIDIA GPU, falls back to built-in Windows `GPU Engine` / `GPU Adapter Memory` counters (works across **AMD, Intel, and NVIDIA** with zero extra apps for GPU Load % & VRAM), and enriches missing Temp/Clock/Power from **LibreHardwareMonitor**, **OpenHardwareMonitor**, or **HWiNFO64**.
+  - `NVIDIA NVML Only` — direct `nvml.dll` telemetry.
+  - `Windows GPU Counters (AMD / Intel / NV)` — built-in Windows DXGI + Performance Counters (no background sensor app required for Load % and Dedicated VRAM).
+  - `External Sensors (LHM / OHM / HWiNFO64)` — reads all GPU metrics via LibreHardwareMonitor/OpenHardwareMonitor WMI or HWiNFO64 Shared Memory.
+  - `Disabled` — skips GPU polling.
+- **GPU Adapter** picks which GPU to monitor on multi-GPU systems (enumerated via DXGI `EnumAdapters1`, e.g., switching between discrete GPU and Intel/AMD integrated graphics), or leaves it on `Auto (Primary Discrete GPU)`.
+
+### Configuring via `displays.json` or Code
+- **`displays.json` (auto-saved):**
+  ```json
+  {
+    "GpuSource": "Auto",
+    "PreferredGpu": "NVIDIA GeForce RTX 5060 Ti"
+  }
+  ```
+- **In C# Code (`src\SystemStats.cs`):**
+  ```csharp
+  var stats = new AntDisplay.SystemStats();
+  stats.Configure(new AntDisplay.TelemetryConfig
+  {
+      GpuSource = AntDisplay.GpuTelemetrySource.WindowsCounters, // Auto | Nvml | WindowsCounters | ExternalSensors | Disabled
+      PreferredGpuName = "AMD Radeon",                           // "" for Auto (highest-VRAM GPU)
+      EnableCpuTempFallback = true,
+      WindowsGpuSampleIntervalMs = 1500
+  });
+  ```
+
+### CPU Temperature Sensors (100% Open Source)
 Reading Intel/AMD CPU thermal MSRs on Windows requires a ring-0 driver. To remain lightweight, clean MIT open-source, and free of blocked `WinRing0` binaries:
 - **Automatic Fallback:** If no external CPU temp provider is active, `CPU Temp` automatically falls back to live **CPU Clock (`GHz`)** so no blank placeholder appears.
 - **Live CPU `°C` Providers Supported Out of the Box (`src\SystemStats.cs`):**
@@ -103,7 +151,6 @@ Reading Intel/AMD CPU thermal MSRs on Windows requires a ring-0 driver. To remai
   2. **OpenHardwareMonitor** WMI (`root\OpenHardwareMonitor`)
   3. **HWiNFO64** with *Shared Memory Support* enabled (`Global\HWiNFO_SENS_SM2`)
   4. **ACPI Thermal Zone** (`root\WMI:MSAcpi_ThermalZoneTemperature`, when supported and elevated)
-- **NVIDIA GPU Telemetry:** Uses NVIDIA's system `nvml.dll` directly for GPU temp, load, VRAM, clock, and power with zero extra software.
 
 ---
 

@@ -68,6 +68,8 @@ namespace AntDisplay
         public string UiTheme = "Blue";
         public int SelectedDisplayIndex = 0;
         public bool FirstRunDone = false;
+        public string GpuSource = "Auto";
+        public string PreferredGpu = "";
         public List<DisplayConfig> Displays = new List<DisplayConfig>();
     }
 
@@ -406,6 +408,14 @@ namespace AntDisplay
             _latestStats = _stats.Sample();
             Profiles = ProfileStore.LoadProfiles(BaseDir);
             LoadOrInitializeFirstRun();
+            ApplyTelemetrySettings();
+        }
+
+        public void ApplyTelemetrySettings()
+        {
+            if (_stats == null) return;
+            _stats.Configure(SystemStats.ParseGpuSource(State != null ? State.GpuSource : "Auto"), State != null ? State.PreferredGpu : "");
+            lock (_statLock) { _lastStatUtc = DateTime.MinValue; }
         }
 
         public TelemetrySnapshot GetSharedTelemetry()

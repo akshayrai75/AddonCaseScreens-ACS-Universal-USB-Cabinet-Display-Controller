@@ -139,6 +139,9 @@ namespace AntDisplay
         private RoundedFieldHost _txtDevicePathHost;
         private TextBox _txtDevicePath;
         private RoundedButton _btnSaveHw;
+        private RoundedComboBox _cmbGpuSource;
+        private RoundedComboBox _cmbGpuAdapter;
+        private readonly List<string> _gpuAdapterNames = new List<string>();
         private readonly List<RoundedButton> _presetButtons = new List<RoundedButton>();
         private RoundedComboBox _cmbWireFmt;
         private RoundedComboBox _cmbBlockSize;
@@ -668,12 +671,12 @@ namespace AntDisplay
 
         private void BuildSyncTab(Control tab)
         {
-            // Hardware Driver & Resolution Card
-            _hwCard = MakePanel(12, 10, 492, 128, 12);
+            // Hardware Driver, Resolution & Telemetry Card
+            _hwCard = MakePanel(12, 10, 492, 162, 12);
             tab.Controls.Add(_hwCard);
 
-            _hwCard.Controls.Add(new Label { Text = "Display Driver:", Location = new Point(12, 14), AutoSize = true, Font = new Font("Segoe UI", 9f, FontStyle.Bold) });
-            _cmbDriver = MakeCombo(126, 10, 236);
+            _hwCard.Controls.Add(new Label { Text = "Display Driver:", Location = new Point(12, 12), AutoSize = true, Font = new Font("Segoe UI", 9f, FontStyle.Bold) });
+            _cmbDriver = MakeCombo(126, 8, 236);
             _cmbDriver.Items.AddRange(new object[]
             {
                 "Auto (Match Profile)",
@@ -693,12 +696,12 @@ namespace AntDisplay
             };
             _hwCard.Controls.Add(_cmbDriver);
 
-            _btnAutoDetect = MakeButton("Detect", 370, 9, 108, 28, Color.FromArgb(14, 116, 144), true);
+            _btnAutoDetect = MakeButton("Detect", 370, 7, 108, 28, Color.FromArgb(14, 116, 144), true);
             _btnAutoDetect.Click += (s, e) => AutoDetectActiveDisplay();
             _hwCard.Controls.Add(_btnAutoDetect);
 
-            _hwCard.Controls.Add(new Label { Text = "Resolution:", Location = new Point(12, 50), AutoSize = true, Font = new Font("Segoe UI", 9f, FontStyle.Bold) });
-            _cmbResolution = MakeCombo(126, 46, 236);
+            _hwCard.Controls.Add(new Label { Text = "Resolution:", Location = new Point(12, 42), AutoSize = true, Font = new Font("Segoe UI", 9f, FontStyle.Bold) });
+            _cmbResolution = MakeCombo(126, 38, 236);
             _cmbResolution.Items.AddRange(DefaultResolutions);
             _cmbResolution.SelectedIndexChanged += (s, e) =>
             {
@@ -718,13 +721,13 @@ namespace AntDisplay
             };
             _hwCard.Controls.Add(_cmbResolution);
 
-            _hwCard.Controls.Add(new Label { Text = "Port / Path:", Location = new Point(12, 86), AutoSize = true });
+            _hwCard.Controls.Add(new Label { Text = "Port / Path:", Location = new Point(12, 72), AutoSize = true });
             _txtDevicePath = new TextBox();
             _txtDevicePath.TextChanged += (s, e) => { if (!_updatingUi && Active != null) Active.Cfg.DevicePath = _txtDevicePath.Text.Trim(); };
-            _txtDevicePathHost = WrapField(_txtDevicePath, 126, 82, 236, 26);
+            _txtDevicePathHost = WrapField(_txtDevicePath, 126, 68, 236, 26);
             _hwCard.Controls.Add(_txtDevicePathHost);
 
-            _btnSaveHw = MakeButton("Apply", 370, 81, 108, 28, Color.FromArgb(37, 99, 235), true);
+            _btnSaveHw = MakeButton("Apply", 370, 67, 108, 28, Color.FromArgb(37, 99, 235), true);
             _btnSaveHw.Click += (s, e) =>
             {
                 if (Active == null) return;
@@ -734,6 +737,44 @@ namespace AntDisplay
                 RefreshConnectionUi();
             };
             _hwCard.Controls.Add(_btnSaveHw);
+
+            _hwCard.Controls.Add(new Label { Text = "GPU Source:", Location = new Point(12, 102), AutoSize = true, Font = new Font("Segoe UI", 9f, FontStyle.Bold) });
+            _cmbGpuSource = MakeCombo(126, 98, 236);
+            _cmbGpuSource.Items.AddRange(new object[]
+            {
+                "Auto (NVML + WinGPU + External)",
+                "NVIDIA NVML Only",
+                "Windows GPU Counters (AMD / Intel / NV)",
+                "External Sensors (LHM / OHM / HWiNFO64)",
+                "Disabled"
+            });
+            _cmbGpuSource.SelectedIndexChanged += (s, e) =>
+            {
+                if (_updatingUi || _cmbGpuSource.SelectedIndex < 0) return;
+                _mgr.State.GpuSource = ((GpuTelemetrySource)_cmbGpuSource.SelectedIndex).ToString();
+                _mgr.ApplyTelemetrySettings();
+                _mgr.SaveState();
+            };
+            _hwCard.Controls.Add(_cmbGpuSource);
+
+            _hwCard.Controls.Add(new Label { Text = "GPU Adapter:", Location = new Point(12, 132), AutoSize = true });
+            _cmbGpuAdapter = MakeCombo(126, 128, 236);
+            _gpuAdapterNames.Clear();
+            _gpuAdapterNames.Add("");
+            _cmbGpuAdapter.Items.Add("Auto (Primary Discrete GPU)");
+            foreach (var gpu in _stats.DetectedGpus)
+            {
+                _gpuAdapterNames.Add(gpu.Name);
+                _cmbGpuAdapter.Items.Add(gpu.ToString());
+            }
+            _cmbGpuAdapter.SelectedIndexChanged += (s, e) =>
+            {
+                if (_updatingUi || _cmbGpuAdapter.SelectedIndex < 0 || _cmbGpuAdapter.SelectedIndex >= _gpuAdapterNames.Count) return;
+                _mgr.State.PreferredGpu = _gpuAdapterNames[_cmbGpuAdapter.SelectedIndex];
+                _mgr.ApplyTelemetrySettings();
+                _mgr.SaveState();
+            };
+            _hwCard.Controls.Add(_cmbGpuAdapter);
 
             // 1-Click Sync Test Presets
             var presets = new[]
@@ -754,7 +795,7 @@ namespace AntDisplay
                 var p = presets[i];
                 int col = i % 2;
                 int row = i / 2;
-                var btn = MakeButton(p.Name, 12 + col * 248, 146 + row * 31, 240, 27, Color.FromArgb(51, 65, 85), false);
+                var btn = MakeButton(p.Name, 12 + col * 248, 180 + row * 30, 240, 26, Color.FromArgb(51, 65, 85), false);
                 btn.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
                 btn.Click += (s, e) =>
                 {
@@ -778,14 +819,14 @@ namespace AntDisplay
                 tab.Controls.Add(btn);
             }
 
-            int y = 278;
+            int y = 308;
             tab.Controls.Add(new Label { Text = "Pixel Wire Format:", Location = new Point(12, y + 4), AutoSize = true });
             _cmbWireFmt = MakeCombo(162, y, 224);
             _cmbWireFmt.Items.AddRange(new object[] { "Bgr24 (3 bytes/px)", "Rgb24 (R/B Swapped)", "Rgb565Le (16-bit LE)", "Rgb565Be (16-bit BE)", "Jpeg (Compressed)" });
             _cmbWireFmt.SelectedIndexChanged += (s, e) => { if (_updatingUi || Active == null) return; lock (Active.SyncLock) Active.SyncOpts.WireFormat = (PixelWireFormat)_cmbWireFmt.SelectedIndex; _mgr.SaveState(); };
             tab.Controls.Add(_cmbWireFmt);
 
-            y += 32;
+            y += 30;
             tab.Controls.Add(new Label { Text = "USB Write Block Size:", Location = new Point(12, y + 4), AutoSize = true });
             _cmbBlockSize = MakeCombo(162, y, 108);
             _cmbBlockSize.Items.AddRange(new object[] { "512", "4096", "8192", "16384" });
@@ -798,32 +839,29 @@ namespace AntDisplay
             tab.Controls.Add(WrapField(_numBlockDelay, 360, y, 70, 26));
 
             y += 32;
-            _chkPreReset = new CheckBox { Text = "Send Sync Reset (0x58) BEFORE each frame", Location = new Point(12, y), AutoSize = true };
+            _chkPreReset = new CheckBox { Text = "Sync Reset (0x58) Pre-Frame", Location = new Point(12, y), AutoSize = true };
             _chkPreReset.CheckedChanged += (s, e) => { if (_updatingUi || Active == null) return; lock (Active.SyncLock) Active.SyncOpts.SendPreFrameReset = _chkPreReset.Checked; _mgr.SaveState(); };
             tab.Controls.Add(_chkPreReset);
 
-            y += 22;
-            _chkPostReset = new CheckBox { Text = "Send Sync Reset (0x58) AFTER each frame", Location = new Point(12, y), AutoSize = true };
+            _chkPostReset = new CheckBox { Text = "Sync Reset (0x58) Post-Frame", Location = new Point(260, y), AutoSize = true };
             _chkPostReset.CheckedChanged += (s, e) => { if (_updatingUi || Active == null) return; lock (Active.SyncLock) Active.SyncOpts.SendPostFrameReset = _chkPostReset.Checked; _mgr.SaveState(); };
             tab.Controls.Add(_chkPostReset);
 
-            y += 22;
-            _chkPre0x70 = new CheckBox { Text = "Send Cmd 0x70 BEFORE each frame", Location = new Point(12, y), AutoSize = true };
+            y += 23;
+            _chkPre0x70 = new CheckBox { Text = "Send Cmd 0x70 Pre-Frame", Location = new Point(12, y), AutoSize = true };
             _chkPre0x70.CheckedChanged += (s, e) => { if (_updatingUi || Active == null) return; lock (Active.SyncLock) Active.SyncOpts.SendPre0x70 = _chkPre0x70.Checked; _mgr.SaveState(); };
             tab.Controls.Add(_chkPre0x70);
 
-            y += 22;
-            _chkReadAck = new CheckBox { Text = "Read 32-byte ACK after each frame", Location = new Point(12, y), AutoSize = true, Checked = true };
+            _chkReadAck = new CheckBox { Text = "Read 32-byte ACK per Frame", Location = new Point(260, y), AutoSize = true, Checked = true };
             _chkReadAck.CheckedChanged += (s, e) => { if (_updatingUi || Active == null) return; lock (Active.SyncLock) Active.SyncOpts.ReadAckAfterFrame = _chkReadAck.Checked; _mgr.SaveState(); };
             tab.Controls.Add(_chkReadAck);
 
-            y += 22;
-            _chkReset60 = new CheckBox { Text = "Auto-Reset (0x58) when ACK[2] == 0x60", Location = new Point(12, y), AutoSize = true, Checked = true };
+            y += 23;
+            _chkReset60 = new CheckBox { Text = "Auto-Reset (0x58) on ACK 0x60", Location = new Point(12, y), AutoSize = true, Checked = true };
             _chkReset60.CheckedChanged += (s, e) => { if (_updatingUi || Active == null) return; lock (Active.SyncLock) Active.SyncOpts.ResetOnAck60 = _chkReset60.Checked; _mgr.SaveState(); };
             tab.Controls.Add(_chkReset60);
 
-            y += 22;
-            _chkVFlip = new CheckBox { Text = "Vertical Flip Scanlines", Location = new Point(12, y), AutoSize = true };
+            _chkVFlip = new CheckBox { Text = "Vertical Flip Scanlines", Location = new Point(260, y), AutoSize = true };
             _chkVFlip.CheckedChanged += (s, e) => { if (_updatingUi || Active == null) return; lock (Active.SyncLock) Active.SyncOpts.VerticalFlip = _chkVFlip.Checked; _mgr.SaveState(); };
             tab.Controls.Add(_chkVFlip);
 
@@ -1013,7 +1051,7 @@ namespace AntDisplay
                 // Drivers & USB Sync Tab Controls
                 int sw = _pageSync.ClientSize.Width;
                 int sh = _pageSync.ClientSize.Height;
-                _hwCard.Bounds = new Rectangle(12, 10, Math.Max(460, sw - 24), 128);
+                _hwCard.Bounds = new Rectangle(12, 10, Math.Max(460, sw - 24), 162);
                 int hwW = _hwCard.Width;
                 _btnAutoDetect.Left = hwW - 120;
                 _btnSaveHw.Left = hwW - 120;
@@ -1021,6 +1059,8 @@ namespace AntDisplay
                 _cmbDriver.Width = hwFieldW;
                 _cmbResolution.Width = hwFieldW;
                 _txtDevicePathHost.Width = hwFieldW;
+                _cmbGpuSource.Width = hwFieldW;
+                _cmbGpuAdapter.Width = hwFieldW;
 
                 int pColW = (sw - 24 - 8) / 2;
                 int pCol2W = sw - 24 - 8 - pColW;
@@ -1029,12 +1069,17 @@ namespace AntDisplay
                     int col = i % 2;
                     int row = i / 2;
                     _presetButtons[i].Bounds = (col == 0)
-                        ? new Rectangle(12, 146 + row * 31, pColW, 27)
-                        : new Rectangle(12 + pColW + 8, 146 + row * 31, pCol2W, 27);
+                        ? new Rectangle(12, 180 + row * 30, pColW, 26)
+                        : new Rectangle(12 + pColW + 8, 180 + row * 30, pCol2W, 26);
                 }
 
+                int chkCol2 = Math.Max(260, sw / 2);
+                _chkPostReset.Left = chkCol2;
+                _chkReadAck.Left = chkCol2;
+                _chkVFlip.Left = chkCol2;
+
                 _cmbWireFmt.Width = Math.Min(420, Math.Max(224, sw - 186));
-                _lblDiagReply.Bounds = new Rectangle(12, 512, sw - 24, Math.Max(34, sh - 520));
+                _lblDiagReply.Bounds = new Rectangle(12, 476, sw - 24, Math.Max(34, sh - 484));
             }
             finally
             {
@@ -1248,6 +1293,22 @@ namespace AntDisplay
                 _cmbResolution.SelectedItem = resKey;
                 _txtDevicePath.Text = d.Cfg.DevicePath ?? "";
 
+                _cmbGpuSource.SelectedIndex = (int)SystemStats.ParseGpuSource(_mgr.State.GpuSource);
+                int gpuIdx = 0;
+                if (!string.IsNullOrEmpty(_mgr.State.PreferredGpu))
+                {
+                    for (int i = 1; i < _gpuAdapterNames.Count; i++)
+                    {
+                        if (string.Equals(_gpuAdapterNames[i], _mgr.State.PreferredGpu, StringComparison.OrdinalIgnoreCase) ||
+                            _gpuAdapterNames[i].IndexOf(_mgr.State.PreferredGpu, StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            gpuIdx = i;
+                            break;
+                        }
+                    }
+                }
+                _cmbGpuAdapter.SelectedIndex = gpuIdx;
+
                 _cmbWireFmt.SelectedIndex = (int)s.WireFormat;
                 _cmbBlockSize.SelectedItem = s.WriteBlockSize.ToString();
                 if (_cmbBlockSize.SelectedIndex < 0) _cmbBlockSize.SelectedIndex = 1;
@@ -1416,16 +1477,18 @@ namespace AntDisplay
             if (_lblHudTelemetry != null)
             {
                 _lblHudTelemetry.Text = string.Format(
-                    "Live: CPU {0:0}% ({1:0.0}GHz)  |  GPU {2} ({3:0}%)  |  RAM {4:0}%  |  Disk {5:0}%\nCPU Temp: {6}",
+                    "Live: CPU {0:0}% ({1:0.0}GHz)  |  GPU ({7}): {2} {3:0}% [{8}]  |  RAM {4:0}%  |  Disk {5:0}%\nCPU Temp: {6}",
                     snap.CpuLoadPercent,
                     snap.CpuClockMHz / 1000.0,
-                    snap.GpuTempC.HasValue ? string.Format("{0:0}°C", snap.GpuTempC.Value) : "N/A",
+                    snap.GpuTempC.HasValue ? string.Format("{0:0}°C", snap.GpuTempC.Value) : "--°",
                     snap.GpuLoadPercent,
                     snap.RamLoadPercent,
                     snap.DiskUsedPercent,
                     snap.CpuTempC.HasValue
                         ? string.Format("{0:0}°C ({1})", snap.CpuTempC.Value, snap.CpuTempSource)
-                        : "Using CPU Clock (run LibreHardwareMonitor or HWiNFO64 Shared Mem for °C)");
+                        : "Using CPU Clock (run LibreHardwareMonitor or HWiNFO64 Shared Mem for °C)",
+                    snap.GpuName,
+                    snap.GpuSourceUsed);
             }
         }
 
