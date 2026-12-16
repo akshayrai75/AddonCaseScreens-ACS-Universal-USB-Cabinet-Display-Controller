@@ -1,0 +1,11 @@
+# Machine-specific runtime display state (auto-generated on first run)
+displays.json
+config.ini
+
+# Build & editor artifacts
+*.log
+*.tmp
+*.user
+.vs/
+bin/
+obj/
